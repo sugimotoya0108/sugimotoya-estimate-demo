@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SUGIMOTOYA 音声見積システム</title>
+<style>
+  :root {
+    --blue:   #1f51a0;
+    --blue2:  #2563c0;
+    --light:  #e8effc;
+    --bg:     #f5f7fb;
+    --card:   #ffffff;
+    --border: #d0d8ea;
+    --text:   #1a1a2e;
+    --muted:  #6b7280;
+    --green:  #16a34a;
+    --red:    #dc2626;
+    --amber:  #d97706;
+    --radius: 10px;
+    --shadow: 0 2px 10px rgba(0,0,0,.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Hiragino Sans', 'Meiryo', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+
+  /* ─ header ─ */
+  header { background: var(--blue); color: #fff; padding: 12px 24px; display: flex; align-items: center; gap: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  header h1 { font-size: 18px; font-weight: 700; letter-spacing: .03em; }
+  header span { font-size: 12px; opacity: .75; margin-left: auto; }
+
+  /* ─ tabs ─ */
+  .tabs { display: flex; background: #fff; border-bottom: 2px solid var(--border); padding: 0 20px; overflow-x: auto; }
+  .tab-btn { padding: 12px 20px; font-size: 14px; font-weight: 600; border: none; background: none; cursor: pointer; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; transition: color .2s, border-color .2s; }
+  .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+  .tab-btn:hover:not(.active) { color: var(--blue2); }
+
+  /* ─ layout ─ */
+  .tab-pane { display: none; padding: 24px; max-width: 1100px; margin: 0 auto; }
+  .tab-pane.active { display: block; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } }
+
+  /* ─ cards ─ */
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; }
+  .card-title { font-size: 14px; font-weight: 700; color: var(--blue); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .card-title::before { content: ''; display: inline-block; width: 4px; height: 16px; background: var(--blue); border-radius: 2px; }
+
+  /* ─ voice button ─ */
+  .voice-area { text-align: center; padding: 20px 0; }
+  .mic-btn { width: 88px; height: 88px; border-radius: 50%; border: none; cursor: pointer; font-size: 34px; transition: all .2s; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
+  .mic-btn.idle    { background: var(--blue); color: #fff; }
+  .mic-btn.idle:hover { background: var(--blue2); transform: scale(1.05); }
+  .mic-btn.recording { background: var(--red); color: #fff; animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.4)} 50%{box-shadow:0 0 0 14px rgba(220,38,38,0)} }
+  .voice-status { margin-top: 10px; font-size: 13px; color: var(--muted); min-height: 20px; }
+  .voice-transcript { margin-top: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px; min-height: 60px; font-size: 13px; line-height: 1.6; color: var(--text); text-align: left; }
+  .interim { color: var(--muted); }
+
+  /* ─ buttons ─ */
+  .btn { padding: 8px 16px; border-radius: 7px; border: none; cursor: pointer; font-size: 13px; font-weight: 600; transition: background .15s, transform .1s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn:active { transform: scale(.97); }
+  .btn-primary  { background: var(--blue);  color: #fff; }
+  .btn-primary:hover  { background: var(--blue2); }
+  .btn-success  { background: var(--green); color: #fff; }
+  .btn-success:hover  { background: #15803d; }
+  .btn-danger   { background: var(--red);   color: #fff; }
+  .btn-outline  { background: #fff; color: var(--blue); border: 1.5px solid var(--blue); }
+  .btn-outline:hover  { background: var(--light); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+  /* ─ form ─ */
+  .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 160px; }
+  label { font-size: 12px; font-weight: 600; color: var(--muted); }
+  input, select, textarea { border: 1.5px solid var(--border); border-radius: 7px; padding: 8px 10px; font-size: 13px; font-family: inherit; width: 100%; background: #fff; transition: border-color .15s; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); }
+  textarea { resize: vertical; min-height: 60px; }
+
+  /* ─ table ─ */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: var(--blue); color: #fff; padding: 9px 10px; text-align: left; font-weight: 600; white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:hover td { background: var(--light); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ─ estimate lines ─ */
+  .line-row td:first-child { font-family: monospace; font-size: 11px; color: var(--muted); }
+  .qty-input { width: 70px; text-align: right; padding: 5px 8px; }
+  .price-input { width: 110px; text-align: right; padding: 5px 8px; }
+  .del-btn { background: none; border: none; color: var(--red); cursor: pointer; font-size: 16px; padding: 2px 6px; border-radius: 4px; }
+  .del-btn:hover { background: #fee2e2; }
+
+  /* ─ total bar ─ */
+  .total-bar { background: var(--light); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-top: 16px; display: flex; justify-content: flex-end; gap: 24px; flex-wrap: wrap; }
+  .total-item { text-align: right; }
+  .total-label { font-size: 12px; color: var(--muted); }
+  .total-value { font-size: 16px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .total-grand .total-value { font-size: 22px; color: var(--blue); }
+
+  /* ─ market badge ─ */
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .badge-ok   { background: #dcfce7; color: var(--green); }
+  .badge-hi   { background: #fee2e2; color: var(--red); }
+  .badge-mid  { background: #fef9c3; color: var(--amber); }
+
+  /* ─ market bar ─ */
+  .mbar-wrap { width: 120px; }
+  .mbar-bg { width: 100%; height: 8px; background: #e5e7eb; border-radius: 4px; position: relative; overflow: hidden; }
+  .mbar-fill { height: 100%; background: var(--green); border-radius: 4px; }
+
+  /* ─ payment ─ */
+  .badge-invoice { background: #dbeafe; color: #1d4ed8; }
+  .badge-receipt { background: #dcfce7; color: var(--green); }
+  .paid-yes { color: var(--green); font-weight: 700; }
+  .paid-no  { color: var(--red);   font-weight: 700; }
+  .balance-row { font-weight: 700; color: var(--blue); }
+
+  /* ─ add-item row ─ */
+  .add-row { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-top: 10px; }
+  .add-row select { flex: 1; min-width: 200px; }
+
+  /* ─ misc ─ */
+  .section-sep { margin: 20px 0; border: none; border-top: 1px solid var(--border); }
+  .empty-msg { text-align: center; color: var(--muted); padding: 30px; font-size: 13px; }
+  .tag { background: var(--light); color: var(--blue); border-radius: 99px; padding: 2px 9px; font-size: 11px; font-weight: 600; }
+  .filter-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .filter-btn { padding: 5px 12px; border-radius: 99px; border: 1.5px solid var(--border); background: #fff; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); transition: all .15s; }
+  .filter-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .customer-card { border: 1.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; cursor: pointer; transition: border-color .15s, background .15s; }
+  .customer-card:hover, .customer-card.selected { border-color: var(--blue); background: var(--light); }
+  .customer-name { font-weight: 700; font-size: 15px; }
+  .customer-sub  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .alert { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; }
+  .alert-info { background: #dbeafe; color: #1e40af; }
+  .alert-warn { background: #fef9c3; color: #92400e; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <div>🏠</div>
+  <h1>株式会社 SUGIMOTOYA　音声見積システム</h1>
+  <span id="clock"></span>
+</header>
+
+<nav class="tabs">
+  <button class="tab-btn active" onclick="switchTab('estimate')">🎤 音声見積作成</button>
+  <button class="tab-btn" onclick="switchTab('pricetable')">📋 単価表・相場比較</button>
+  <button class="tab-btn" onclick="switchTab('customers')">👤 顧客管理・入出金</button>
+</nav>
+
+<!-- ═══════════════════════════════════════════════ TAB 1: 見積作成 -->
+<div id="tab-estimate" class="tab-pane active">
+  <div class="grid2">
+
+    <!-- 音声入力 -->
+    <div class="card">
+      <div class="card-title">音声入力</div>
+      <div class="voice-area">
+        <button id="micBtn" class="mic-btn idle" onclick="toggleVoice()">🎤</button>
+        <div class="voice-status" id="voiceStatus">ボタンを押して話しかけてください</div>
+      </div>
+      <div class="voice-transcript" id="transcript">
+        <span class="interim" id="interimText">（音声テキストがここに表示されます）</span>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="parseTranscript()">📝 認識結果を見積に追加</button>
+        <button class="btn btn-outline btn-sm" onclick="clearTranscript()">クリア</button>
+      </div>
+
+      <hr class="section-sep">
+      <div class="card-title">手動追加</div>
+      <div class="add-row">
+        <select id="addItemCode">
+          <option value="">── 品目を選択 ──</option>
+        </select>
+        <div class="form-group" style="flex:0;min-width:80px">
+          <label>数量</label>
+          <input type="number" id="addQty" value="1" min="0.1" step="0.1" style="width:80px">
+        </div>
+        <button class="btn btn-primary" onclick="addItemManual()">追加</button>
+      </div>
+    </div>
+
+    <!-- 顧客情報（PDF用） -->
+    <div class="card">
+      <div class="card-title">顧客情報（PDF出力用）</div>
+      <div class="form-group" style="margin-bottom:10px">
+        <label>お客様名</label>
+        <input type="text" id="pdfCustomerName" placeholder="例：山田 太郎">
+      </div>
+      <div class="form-group" style="margin-bottom:10px">
+        <label>現場住所</label>
+        <input type="text" id="pdfCustomerAddress" placeholder="例：東京都八王子市〇〇">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>見積番号</label>
+          <input type="text" id="pdfEstimateNo" placeholder="EST-2026XXXX">
+        </div>
+        <div class="form-group" style="max-width:130px">
+          <label>消費税率</label>
+          <select id="taxRate">
+            <option value="0.10" selected>10%</option>
+            <option value="0.08">8%（軽減）</option>
+            <option value="0.00">非課税</option>
+          </select>
+        </div>
+        <div class="form-group" style="max-width:100px">
+          <label>有効期限(日)</label>
+          <input type="number" id="validDays" value="30" min="1">
+        </div>
+      </div>
+      <div class="btn-group" style="margin-top:4px">
+        <button class="btn btn-success" onclick="generateEstimatePdf()">📄 見積書PDF</button>
+        <button class="btn btn-primary" onclick="generatePresentationPdf()">📊 提案書PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 見積明細 -->
+  <div class="card" style="margin-top:20px">
+    <div class="card-title" style="justify-content:space-between">
+      <span>見積明細</span>
+      <button class="btn btn-danger btn-sm" onclick="clearLines()">全クリア</button>
+    </div>
+    <div class="tbl-wrap">
+      <table id="estimateTable">
+        <thead>
+          <tr>
+            <th>コード</th>
+            <th>カテゴリ</th>
+            <th>工事内容</th>
+            <th>単位</th>
+            <th style="width:80px">数量</th>
+            <th style="width:120px">単価(円)</th>
+            <th class="num">金額(円)</th>
+            <th style="width:80px">相場比較</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="estimateBody">
+          <tr><td colspan="9" class="empty-msg">見積明細がありません。音声または手動で追加してください。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="total-bar" id="totalBar" style="display:none">
+      <div class="total-item"><div class="total-label">小計（税抜）</div><div class="total-value" id="totSubtotal">¥0</div></div>
+      <div class="total-item"><div class="total-label">消費税</div><div class="total-value" id="totTax">¥0</div></div>
+      <div class="total-item total-grand"><div class="total-label">合計（税込）</div><div class="total-value" id="totTotal">¥0</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ TAB 2: 単価表 -->
+<div id="tab-pricetable" class="tab-pane">
+  <div class="card">
+    <div class="card-title">SUGIMOTOYA 標準単価表（市場相場比較付き）</div>
+    <div class="filter-row" id="categoryFilter">
+      <button class="filter-btn active" onclick="filterCategory('all', this)">すべて</button>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>コード</th>
+            <th>カテゴリ</th>
+            <th>工事内容</th>
+            <th>単位</th>
+            <th class="num">SUGIMOTOYA単価</th>
+            <th class="num">市場相場（下限）</th>
+            <th class="num">市場相場（上限）</th>
+            <th>相場内位置</th>
+            <th>評価</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="priceTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ TAB 3: 顧客管理 -->
+<div id="tab-customers" class="tab-pane">
+  <div class="grid2">
+    <!-- 顧客リスト -->
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title">新規顧客登録</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>お客様名 *</label>
+            <input type="text" id="newName" placeholder="山田 太郎">
+          </div>
+          <div class="form-group">
+            <label>電話番号</label>
+            <input type="text" id="newPhone" placeholder="042-000-0000">
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label>住所</label>
+          <input type="text" id="newAddress" placeholder="東京都八王子市〇〇">
+        </div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label>メール</label>
+          <input type="email" id="newEmail" placeholder="example@mail.com">
+        </div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label>備考</label>
+          <textarea id="newNotes" placeholder="工事内容・特記事項など"></textarea>
+        </div>
+        <button class="btn btn-primary" onclick="createCustomer()">👤 顧客を登録</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">顧客一覧</div>
+        <div id="customerList" class="empty-msg">顧客が登録されていません</div>
+      </div>
+    </div>
+
+    <!-- 入出金記録 -->
+    <div>
+      <div class="card" style="margin-bottom:16px">
+        <div class="card-title">入出金記録追加</div>
+        <div id="selectedCustomerName" class="alert alert-info" style="margin-bottom:10px">← 左の顧客一覧から選択してください</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>日付</label>
+            <input type="date" id="payDate" value="">
+          </div>
+          <div class="form-group" style="max-width:110px">
+            <label>種別</label>
+            <select id="payType">
+              <option value="invoice">請求（出）</option>
+              <option value="receipt">入金（受）</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group" style="margin-bottom:10px">
+          <label>摘要</label>
+          <input type="text" id="payDesc" placeholder="例：着手金、中間金、完成金">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>金額（円）</label>
+            <input type="number" id="payAmount" placeholder="500000" min="0">
+          </div>
+          <div class="form-group" style="max-width:110px">
+            <label>入金済み</label>
+            <select id="payPaid">
+              <option value="false">未収</option>
+              <option value="true">入金済み</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-success" onclick="addPayment()">💴 記録を追加</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">入出金履歴</div>
+        <div id="paymentList" class="empty-msg">顧客を選択してください</div>
+        <div id="balanceSummary"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════
+let priceItems   = {};   // fetched from API
+let estimateLines = [];  // [{code, qty, unit_price, ...}]
+let estimateCalc  = {};  // last /api/estimate/generate result
+let selectedCid   = null;
+let finalTranscript = '';
+let interimText_    = '';
+let recognition     = null;
+let isRecording     = false;
+
+// ═══════════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  fetchPriceItems();
+  setDefaultDate();
+  updateClock();
+  setInterval(updateClock, 1000);
+  initSpeech();
+});
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleDateString('ja-JP') + '  ' + now.toLocaleTimeString('ja-JP');
+}
+
+function setDefaultDate() {
+  const today = new Date().toISOString().split('T')[0];
+  const pd = document.getElementById('payDate');
+  if (pd) pd.value = today;
+  const en = document.getElementById('pdfEstimateNo');
+  if (en && !en.value) {
+    en.value = 'EST-' + today.replace(/-/g, '');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'pricetable') renderPriceTable('all');
+  if (name === 'customers')  renderCustomers();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// FETCH PRICE ITEMS
+// ═══════════════════════════════════════════════════════════════════
+async function fetchPriceItems() {
+  try {
+    const r = await fetch('/api/price-items');
+    priceItems = await r.json();
+    populateAddItemSelect();
+    renderPriceTable('all');
+    buildCategoryFilters();
+  } catch(e) { console.error('fetchPriceItems', e); }
+}
+
+function populateAddItemSelect() {
+  const sel = document.getElementById('addItemCode');
+  const categories = [...new Set(Object.values(priceItems).map(p => p.category))];
+  sel.innerHTML = '<option value="">── 品目を選択 ──</option>';
+  categories.forEach(cat => {
+    const og = document.createElement('optgroup');
+    og.label = cat;
+    Object.entries(priceItems)
+      .filter(([,p]) => p.category === cat)
+      .forEach(([code, p]) => {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = `${code}  ${p.desc}（${fmt(p.unit_price)}円/${p.unit}）`;
+        og.appendChild(opt);
+      });
+    sel.appendChild(og);
+  });
+}
+
+function buildCategoryFilters() {
+  const cats = [...new Set(Object.values(priceItems).map(p => p.category))];
+  const div = document.getElementById('categoryFilter');
+  cats.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-btn';
+    btn.textContent = cat;
+    btn.onclick = () => filterCategory(cat, btn);
+    div.appendChild(btn);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PRICE TABLE
+// ═══════════════════════════════════════════════════════════════════
+let currentCategory = 'all';
+
+function filterCategory(cat, btn) {
+  currentCategory = cat;
+  document.querySelectorAll('#categoryFilter .filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderPriceTable(cat);
+}
+
+function renderPriceTable(cat) {
+  const tbody = document.getElementById('priceTableBody');
+  if (!tbody) return;
+  const entries = Object.entries(priceItems).filter(([,p]) => cat === 'all' || p.category === cat);
+  tbody.innerHTML = entries.map(([code, p]) => {
+    const range  = p.market_high - p.market_low;
+    const pct    = range > 0 ? Math.min(100, Math.max(0, Math.round((p.unit_price - p.market_low) / range * 100))) : 50;
+    const rating = p.unit_price <= p.market_low  ? ['badge-ok', '◎ 割安']
+                 : p.unit_price <= (p.market_low + p.market_high)/2 ? ['badge-ok', '○ 標準以下']
+                 : p.unit_price <= p.market_high ? ['badge-mid','△ やや高め']
+                 : ['badge-hi','▲ 相場超過'];
+    return `<tr>
+      <td><span class="tag">${code}</span></td>
+      <td>${p.category}</td>
+      <td>${p.desc}</td>
+      <td>${p.unit}</td>
+      <td class="num"><strong>¥${fmt(p.unit_price)}</strong></td>
+      <td class="num">¥${fmt(p.market_low)}</td>
+      <td class="num">¥${fmt(p.market_high)}</td>
+      <td>
+        <div class="mbar-wrap">
+          <div style="font-size:10px;color:var(--muted);margin-bottom:2px">${pct}%</div>
+          <div class="mbar-bg">
+            <div class="mbar-fill" style="width:${pct}%;background:${pct<=50?'var(--green)':pct<=80?'var(--amber)':'var(--red)'}"></div>
+          </div>
+        </div>
+      </td>
+      <td><span class="badge ${rating[0]}">${rating[1]}</span></td>
+      <td><button class="btn btn-outline btn-sm" onclick="quickAdd('${code}')">+ 追加</button></td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="10" class="empty-msg">該当する品目がありません</td></tr>`;
+}
+
+function quickAdd(code) {
+  addLine(code, 1);
+  switchTab('estimate');
+  document.querySelectorAll('.tab-btn').forEach((b,i)=> { if(i===0) b.classList.add('active'); else b.classList.remove('active'); });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// SPEECH RECOGNITION
+// ═══════════════════════════════════════════════════════════════════
+function initSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    document.getElementById('voiceStatus').textContent = '⚠ このブラウザは音声認識未対応です（Chrome推奨）';
+    document.getElementById('micBtn').disabled = true;
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = 'ja-JP';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onstart = () => {
+    isRecording = true;
+    document.getElementById('micBtn').className = 'mic-btn recording';
+    document.getElementById('micBtn').textContent = '⏹';
+    document.getElementById('voiceStatus').textContent = '🔴 録音中... 話しかけてください';
+  };
+
+  recognition.onend = () => {
+    isRecording = false;
+    document.getElementById('micBtn').className = 'mic-btn idle';
+    document.getElementById('micBtn').textContent = '🎤';
+    document.getElementById('voiceStatus').textContent = '録音停止。認識結果を確認してください。';
+  };
+
+  recognition.onerror = (e) => {
+    document.getElementById('voiceStatus').textContent = `エラー: ${e.error}`;
+    isRecording = false;
+    document.getElementById('micBtn').className = 'mic-btn idle';
+    document.getElementById('micBtn').textContent = '🎤';
+  };
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const txt = e.results[i][0].transcript;
+      if (e.results[i].isFinal) {
+        finalTranscript += txt;
+      } else {
+        interim += txt;
+      }
+    }
+    const div = document.getElementById('transcript');
+    div.innerHTML = escHtml(finalTranscript) +
+      (interim ? `<span class="interim"> ${escHtml(interim)}</span>` : '');
+  };
+}
+
+function toggleVoice() {
+  if (!recognition) return;
+  if (isRecording) {
+    recognition.stop();
+  } else {
+    finalTranscript = '';
+    document.getElementById('transcript').innerHTML =
+      '<span class="interim">（音声認識を開始します...）</span>';
+    recognition.start();
+  }
+}
+
+function clearTranscript() {
+  finalTranscript = '';
+  document.getElementById('transcript').innerHTML =
+    '<span class="interim">（音声テキストがここに表示されます）</span>';
+  document.getElementById('voiceStatus').textContent = 'ボタンを押して話しかけてください';
+}
+
+async function parseTranscript() {
+  const text = finalTranscript.trim();
+  if (!text) { alert('音声テキストがありません。先に録音してください。'); return; }
+  try {
+    const r = await fetch('/api/voice/parse', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({transcript: text})
+    });
+    const data = await r.json();
+    if (!data.items || data.items.length === 0) {
+      alert('工事項目を認識できませんでした。\n\nヒント：「キッチン交換」「ユニットバス」「フローリング20平米」のように話してください。');
+      return;
+    }
+    data.items.forEach(item => addLine(item.code, item.qty));
+    document.getElementById('voiceStatus').textContent =
+      `✅ ${data.items.length}件の工事項目を追加しました`;
+  } catch(e) {
+    alert('解析エラー: ' + e.message);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// ESTIMATE LINES
+// ═══════════════════════════════════════════════════════════════════
+function addLine(code, qty) {
+  if (!priceItems[code]) return;
+  const existing = estimateLines.find(l => l.code === code);
+  if (existing) {
+    existing.qty = parseFloat((existing.qty + qty).toFixed(2));
+  } else {
+    estimateLines.push({
+      code, qty: parseFloat(qty),
+      unit_price: priceItems[code].unit_price
+    });
+  }
+  renderEstimate();
+  recalculate();
+}
+
+function addItemManual() {
+  const code = document.getElementById('addItemCode').value;
+  const qty  = parseFloat(document.getElementById('addQty').value) || 1;
+  if (!code) { alert('品目を選択してください'); return; }
+  addLine(code, qty);
+  document.getElementById('addItemCode').value = '';
+  document.getElementById('addQty').value = '1';
+}
+
+function removeLine(code) {
+  estimateLines = estimateLines.filter(l => l.code !== code);
+  renderEstimate();
+  recalculate();
+}
+
+function clearLines() {
+  if (estimateLines.length && !confirm('明細を全てクリアしますか？')) return;
+  estimateLines = [];
+  renderEstimate();
+  recalculate();
+}
+
+function renderEstimate() {
+  const tbody = document.getElementById('estimateBody');
+  if (!estimateLines.length) {
+    tbody.innerHTML = `<tr><td colspan="9" class="empty-msg">見積明細がありません。音声または手動で追加してください。</td></tr>`;
+    document.getElementById('totalBar').style.display = 'none';
+    return;
+  }
+  tbody.innerHTML = estimateLines.map(l => {
+    const p = priceItems[l.code] || {};
+    const line_total = Math.round(l.unit_price * l.qty);
+    const mLow = p.market_low || 0, mHigh = p.market_high || 0;
+    const mAvg = (mLow + mHigh) / 2;
+    const badge = l.unit_price <= mAvg
+      ? '<span class="badge badge-ok">◎ 割安</span>'
+      : l.unit_price <= mHigh
+      ? '<span class="badge badge-mid">△ 標準</span>'
+      : '<span class="badge badge-hi">▲ 高め</span>';
+    return `<tr class="line-row">
+      <td><span class="tag">${l.code}</span></td>
+      <td>${p.category || ''}</td>
+      <td>${p.desc || ''}</td>
+      <td>${p.unit || ''}</td>
+      <td><input class="qty-input" type="number" value="${l.qty}" min="0.1" step="0.1"
+            onchange="updateQty('${l.code}', this.value)"></td>
+      <td><input class="price-input" type="number" value="${l.unit_price}" min="0" step="100"
+            onchange="updatePrice('${l.code}', this.value)"></td>
+      <td class="num"><strong>¥${fmt(line_total)}</strong></td>
+      <td>${badge}</td>
+      <td><button class="del-btn" onclick="removeLine('${l.code}')" title="削除">×</button></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('totalBar').style.display = 'flex';
+}
+
+function updateQty(code, val) {
+  const l = estimateLines.find(x => x.code === code);
+  if (l) { l.qty = Math.max(0.1, parseFloat(val) || 1); recalculate(); }
+}
+
+function updatePrice(code, val) {
+  const l = estimateLines.find(x => x.code === code);
+  if (l) { l.unit_price = Math.max(0, parseInt(val) || 0); recalculate(); }
+}
+
+async function recalculate() {
+  if (!estimateLines.length) {
+    estimateCalc = {};
+    return;
+  }
+  const taxRate = parseFloat(document.getElementById('taxRate').value);
+  try {
+    const r = await fetch('/api/estimate/generate', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        lines: estimateLines.map(l => ({code: l.code, qty: l.qty, unit_price: l.unit_price})),
+        tax_rate: taxRate
+      })
+    });
+    estimateCalc = await r.json();
+    document.getElementById('totSubtotal').textContent = '¥' + fmt(estimateCalc.subtotal);
+    document.getElementById('totTax').textContent      = '¥' + fmt(estimateCalc.tax);
+    document.getElementById('totTotal').textContent    = '¥' + fmt(estimateCalc.total);
+  } catch(e) { console.error('recalculate', e); }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PDF GENERATION
+// ═══════════════════════════════════════════════════════════════════
+async function generateEstimatePdf() {
+  if (!estimateLines.length) { alert('見積明細がありません。'); return; }
+  if (!estimateCalc.lines)   await recalculate();
+  const payload = {
+    customer_name:    document.getElementById('pdfCustomerName').value || 'お客様',
+    customer_address: document.getElementById('pdfCustomerAddress').value,
+    estimate_no:      document.getElementById('pdfEstimateNo').value || `EST-${yyyymmdd()}`,
+    valid_days:       parseInt(document.getElementById('validDays').value) || 30,
+    date:             new Date().toLocaleDateString('ja-JP', {year:'numeric',month:'long',day:'numeric'}),
+    tax_rate:         parseFloat(document.getElementById('taxRate').value),
+    ...estimateCalc
+  };
+  await downloadPdf('/api/estimate/pdf', payload, '見積書.pdf');
+}
+
+async function generatePresentationPdf() {
+  if (!estimateLines.length) { alert('見積明細がありません。'); return; }
+  if (!estimateCalc.lines)   await recalculate();
+  const payload = {
+    customer: {
+      name:    document.getElementById('pdfCustomerName').value || 'お客様',
+      address: document.getElementById('pdfCustomerAddress').value,
+      date:    new Date().toLocaleDateString('ja-JP'),
+    },
+    bullets: estimateCalc.lines ? estimateCalc.lines.map(l => l.desc) : [],
+    ...estimateCalc
+  };
+  await downloadPdf('/api/presentation/pdf', payload, '提案書.pdf');
+}
+
+async function downloadPdf(url, payload, filename) {
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  } catch(e) {
+    alert('PDF生成エラー: ' + e.message);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// CUSTOMERS
+// ═══════════════════════════════════════════════════════════════════
+async function fetchCustomers() {
+  const r = await fetch('/api/customers');
+  return await r.json();
+}
+
+async function renderCustomers() {
+  const list = await fetchCustomers();
+  const div  = document.getElementById('customerList');
+  if (!list.length) {
+    div.innerHTML = '<div class="empty-msg">顧客が登録されていません</div>';
+    return;
+  }
+  div.innerHTML = list.map(c => `
+    <div class="customer-card ${selectedCid===c.id?'selected':''}" onclick="selectCustomer('${c.id}')" style="margin-bottom:8px">
+      <div class="customer-name">${escHtml(c.name)}</div>
+      <div class="customer-sub">📍 ${escHtml(c.address || '住所未登録')}　📞 ${escHtml(c.phone || '―')}</div>
+      <div class="customer-sub" style="margin-top:3px">${c.notes ? '📝 ' + escHtml(c.notes.substring(0,40)) : ''}</div>
+    </div>
+  `).join('');
+}
+
+async function createCustomer() {
+  const name = document.getElementById('newName').value.trim();
+  if (!name) { alert('お客様名を入力してください'); return; }
+  await fetch('/api/customers', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      name, phone: document.getElementById('newPhone').value,
+      address: document.getElementById('newAddress').value,
+      email:   document.getElementById('newEmail').value,
+      notes:   document.getElementById('newNotes').value,
+    })
+  });
+  ['newName','newPhone','newAddress','newEmail','newNotes'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  renderCustomers();
+}
+
+async function selectCustomer(cid) {
+  selectedCid = cid;
+  const r = await fetch(`/api/customers/${cid}`);
+  const c = await r.json();
+  document.getElementById('selectedCustomerName').textContent =
+    `選択中：${c.name} 様`;
+  renderPayments(c.payments || []);
+  renderCustomers();
+}
+
+function renderPayments(pmts) {
+  const div = document.getElementById('paymentList');
+  const sumDiv = document.getElementById('balanceSummary');
+  if (!pmts.length) {
+    div.innerHTML = '<div class="empty-msg">入出金記録がありません</div>';
+    sumDiv.innerHTML = '';
+    return;
+  }
+  let totalInvoice = 0, totalReceipt = 0;
+  pmts.forEach(p => {
+    if (p.type === 'invoice') totalInvoice += p.amount;
+    else totalReceipt += p.amount;
+  });
+  const balance = totalInvoice - totalReceipt;
+
+  div.innerHTML = `<div class="tbl-wrap"><table>
+    <thead><tr><th>日付</th><th>種別</th><th>摘要</th><th class="num">金額(円)</th><th>状態</th><th></th></tr></thead>
+    <tbody>
+      ${pmts.map(p => `<tr>
+        <td>${p.date}</td>
+        <td><span class="badge ${p.type==='invoice'?'badge-invoice':'badge-receipt'}">${p.type==='invoice'?'請求':'入金'}</span></td>
+        <td>${escHtml(p.description)}</td>
+        <td class="num">¥${fmt(p.amount)}</td>
+        <td><span class="${p.paid?'paid-yes':'paid-no'}">${p.paid?'✅ 入金済':'⏳ 未収'}</span></td>
+        <td>${!p.paid && p.type==='invoice' ?
+          `<button class="btn btn-success btn-sm" onclick="markPaid('${p.id}')">入金処理</button>` : ''}</td>
+      </tr>`).join('')}
+    </tbody>
+  </table></div>`;
+
+  sumDiv.innerHTML = `
+    <div class="total-bar" style="margin-top:12px">
+      <div class="total-item"><div class="total-label">請求合計</div><div class="total-value">¥${fmt(totalInvoice)}</div></div>
+      <div class="total-item"><div class="total-label">入金合計</div><div class="total-value" style="color:var(--green)">¥${fmt(totalReceipt)}</div></div>
+      <div class="total-item total-grand"><div class="total-label">残高（未収）</div>
+        <div class="total-value ${balance>0?'':'paid-yes'}" style="color:${balance>0?'var(--red)':'var(--green)'}">
+          ¥${fmt(balance)}</div></div>
+    </div>`;
+}
+
+async function addPayment() {
+  if (!selectedCid) { alert('先に顧客を選択してください'); return; }
+  const amount = parseInt(document.getElementById('payAmount').value);
+  if (!amount) { alert('金額を入力してください'); return; }
+  const r = await fetch(`/api/customers/${selectedCid}/payments`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      date:        document.getElementById('payDate').value,
+      type:        document.getElementById('payType').value,
+      description: document.getElementById('payDesc').value,
+      amount,
+      paid: document.getElementById('payPaid').value === 'true',
+    })
+  });
+  const rec = await r.json();
+  const rr  = await fetch(`/api/customers/${selectedCid}`);
+  const c   = await rr.json();
+  renderPayments(c.payments || []);
+  document.getElementById('payAmount').value = '';
+  document.getElementById('payDesc').value   = '';
+}
+
+async function markPaid(pid) {
+  if (!selectedCid) return;
+  await fetch(`/api/customers/${selectedCid}/payments/${pid}`, {
+    method:'PUT', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({paid: true})
+  });
+  const r = await fetch(`/api/customers/${selectedCid}`);
+  const c = await r.json();
+  renderPayments(c.payments || []);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════════════════
+function fmt(n)     { return (n||0).toLocaleString('ja-JP'); }
+function yyyymmdd() { return new Date().toISOString().split('T')[0].replace(/-/g,''); }
+function escHtml(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// 消費税レートが変わったら再計算
+document.getElementById('taxRate').addEventListener('change', recalculate);
+</script>
+</body>
+</html>
